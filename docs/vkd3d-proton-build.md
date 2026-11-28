@@ -67,3 +67,31 @@ Notes:
 - `--dll` points to a file or directory; the runner uses `WINEDLLPATH`/`WINEDLLOVERRIDES` and never copies DLLs into the game directory.
 - Keep `VKD3D_CONFIG=force_raw_va_cbv` while testing this Turnip DGC path.
 - Build artifacts are Windows PE DLLs; do not commit them unless explicitly requested.
+
+## Build aarch64-windows (arm64 Proton/FEX)
+
+arm64 Proton-CachyOS (`host_pe_arch=aarch64-windows`) copies `vkd3d-proton/aarch64-windows/*.dll` into prefix `drive_c/windows/system32`. For x64 games under FEX, the loaded d3d12/d3d12core PE in `system32` is **ARM64**, not x86_64. An x64 override will not be used.
+
+`build-arm64x.txt` in vkd3d-proton is ARM64EC (`arm64ec-w64-mingw32-*`, `-marm64x`), not plain ARM64 PE. For plain aarch64-windows DLLs, use llvm-mingw toolchain with a Meson cross file:
+
+```ini
+[binaries]
+c = 'aarch64-w64-mingw32-gcc'
+cpp = 'aarch64-w64-mingw32-g++'
+ar = 'aarch64-w64-mingw32-ar'
+strip = 'aarch64-w64-mingw32-strip'
+widl-mingw-tools-fallback = 'aarch64-w64-mingw32-widl'
+
+[properties]
+needs_exe_wrapper = true
+
+[host_machine]
+system = 'windows'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'
+```
+
+Container image can be based on Fedora + llvm-mingw release tarball (provides `aarch64-w64-mingw32-*`). Build with `meson setup --cross-file build-aarch64-w64-mingw32.txt -Dbindir=arm64 -Dlibdir=arm64`, install `arm64/d3d12.dll` and `arm64/d3d12core.dll`.
+
+When overriding in arm64 Proton, replace only matching PE-arch files; do not copy x86_64 DLLs into `aarch64-windows` or `i386-windows` slots.
