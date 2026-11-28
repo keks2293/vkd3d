@@ -1,0 +1,40 @@
+From 19a0b8c375df6c8f5a2b8c266e71c33a779bbe84 Mon Sep 17 00:00:00 2001
+From: Rusik2293 <rusik2293@gmail.com>
+Date: Fri, 27 Nov 2026 16:01:51 +0800
+Subject: [PATCH] vkd3d: force raw VA root CBVs when EXT_dgc is enabled
+
+EXT_dgc command signature templates update root descriptors through push
+constant/data tokens carrying a raw GPU VA. The DGC template builder
+rejects root CBV/SRV/UAV parameters that are not raw VA, so the default
+Qualcomm/NVIDIA push-descriptor CBV path makes CreateCommandSignature
+fail for signatures that update root CBVs.
+
+Enable VKD3D_RAW_VA_ROOT_DESCRIPTOR_CBV when deviceGeneratedCommands is
+available, matching the DGC requirement while preserving the existing
+push-descriptor preference when DGC is not enabled.
+
+Fixes Teardown black screen on Turnip with VK_EXT_device_generated_commands.
+---
+ libs/vkd3d/state.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/libs/vkd3d/state.c b/libs/vkd3d/state.c
+index 1945f15a..0ecff91f 100644
+--- a/libs/vkd3d/state.c
++++ b/libs/vkd3d/state.c
+@@ -7866,8 +7866,11 @@ static uint32_t vkd3d_bindless_state_get_bindless_flags(struct d3d12_device *dev
+     /* CBV's really require push descriptors on NVIDIA and Qualcomm to get maximum performance.
+      * The difference in performance is profound (~15% in some cases).
+      * On ACO, BDA with NonWritable can be promoted directly to scalar loads,
+-     * which is great. */
++     * which is great.
++     * EXT_dgc command signature templates update root descriptors through push data
++     * containing a raw VA; this is incompatible with push descriptor CBVs. */
+     if (VKD3D_CONFIG_FLAG_IS_SET(FORCE_RAW_VA_CBV) ||
++            device->device_info.device_generated_commands_features.deviceGeneratedCommands ||
+             (device_info->properties2.properties.vendorID != VKD3D_VENDOR_ID_NVIDIA &&
+ 	     device_info->properties2.properties.vendorID != VKD3D_VENDOR_ID_QUALCOMM))
+         flags |= VKD3D_RAW_VA_ROOT_DESCRIPTOR_CBV;
+-- 
+2.56.0
+
