@@ -95,3 +95,5 @@ endian = 'little'
 Container image can be based on Fedora + llvm-mingw release tarball (provides `aarch64-w64-mingw32-*`). Build with `meson setup --cross-file build-aarch64-w64-mingw32.txt -Dbindir=arm64 -Dlibdir=arm64`, install `arm64/d3d12.dll` and `arm64/d3d12core.dll`.
 
 When overriding in arm64 Proton, replace only matching PE-arch files; do not copy x86_64 DLLs into `aarch64-windows` or `i386-windows` slots.
+
+**Compatibility caveat (2026-11-28):** a plain llvm-mingw `aarch64-w64-mingw32` build produced loadable-looking `PE32+ ... MS Windows 6.00 (DLL), ARM64` files, but direct replacement of `prefix/drive_c/windows/system32/d3d12{,core}.dll` in Proton-CachyOS arm64/FEX caused early `C0000005` before vkd3d init; native Proton DLLs are `PE32+ ... for WINE (DLL), ARM64`. Do not assume llvm-mingw ARM64 DLLs are drop-in compatible; verify load/init, and prefer building with the same toolchain/flags as the target Proton/vkd3d-proton package.
